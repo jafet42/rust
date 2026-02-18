@@ -31,7 +31,14 @@ where
     /// The idea is that you interleave the formatting of
     /// iterated values (using `T::fmt`) and the separator (using `str::fmt`).
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        unimplemented!()
+        let mut it = self.iterator.clone().into_iter();
+        if let Some(first) = it.next() {
+            write!(f, "{first}")?;
+            for item in it {
+                write!(f, "{}{}", self.separator, item)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -70,7 +77,7 @@ impl fmt::Display for ConSymb {
 impl fmt::Display for VarSymb {
     /// Tell Rust how to display variables, for example in `print!("{v}")` with variable `v`.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        unimplemented!()
+        write!(f, "{}", self.0)
     }
 }
 
@@ -78,7 +85,10 @@ impl fmt::Display for VarOrCon {
     /// Tell Rust how to display a `VarOrCon`.
     // Tip: implement and use `fmt::Display` for VarSymb and ConSymb.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        unimplemented!()
+        match self {
+            VarOrCon::Var(v) => write!(f, "{v}"),
+            VarOrCon::Con(c) => write!(f, "{c}"),
+        }
     }
 }
 
@@ -87,14 +97,22 @@ impl<T: fmt::Display> fmt::Display for Atom<T> {
     /// implements `fmt::Display`.
     // Tip: implement and use `fmt::Display` for VarOrCon and ConSymb.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        unimplemented!()
+        write!(f, "{}", self.pred)?;
+        if !self.args.is_empty() {
+            write!(f, "({})", self.args.iter().separate(", "))?;
+        }
+        Ok(())
     }
 }
 impl fmt::Display for Rule {
     /// Tell Rust how to display a `Rule`
     // Tip: implement and use `fmt::Display` for Atom<VarOrCon>.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        unimplemented!()
+        write!(f, "{}", self.head)?;
+        if !self.body.is_empty() {
+            write!(f, " :- {}", self.body.iter().separate(", "))?;
+        }
+        Ok(())
     }
 }
 
@@ -102,7 +120,7 @@ impl fmt::Display for Program {
     /// Tell Rust how to display a `Rule`
     // Tip: implement and use `fmt::Display` for Atom<VarOrCon>.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        unimplemented!()
+        write!(f, "{}", self.rules.iter().separate(".\n"))
     }
 }
 

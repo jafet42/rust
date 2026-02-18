@@ -4,14 +4,22 @@
 /// Return a (clone of) the input string, but wrapped with `layers_of_brackets_around`
 /// layers of round brackets.
 pub fn bracketed(inside: &str, layers_of_brackets_around: u8) -> String {
-    unimplemented!()
+    let mut out = String::new();
+    for _ in 0..layers_of_brackets_around {
+        out.push('(');
+    }
+    out.push_str(inside);
+    for _ in 0..layers_of_brackets_around {
+        out.push(')');
+    }
+    out
 }
 
 /// Given a sequence of input strings, build a single input string
 /// that is the result of concatenating them all, but separated by
 /// the given separator string.
 pub fn separate_by(strings: &[&str], separator: &str) -> String {
-    unimplemented!()
+    strings.join(separator)
 }
 
 /// Given a string, return the string that results from
@@ -19,7 +27,7 @@ pub fn separate_by(strings: &[&str], separator: &str) -> String {
 // Tip: Where C strings are ASCII bytes, Rust strings are UTF8-encoded.
 //      Take a look at `https://doc.rust-lang.org/std/primitive.str.html`.
 pub fn reverse_chars(s: &str) -> String {
-    unimplemented!()
+    s.chars().rev().collect()
 }
 
 #[cfg(test)]

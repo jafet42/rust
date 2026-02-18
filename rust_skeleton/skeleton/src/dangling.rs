@@ -21,7 +21,7 @@ pub trait DanglingCheck {
 impl DanglingCheck for Program {
     fn dangling(&self) -> Option<&VarSymb> {
         // Tip: implement and use `Rule::dangling` here!
-        unimplemented!()
+        self.rules.iter().find_map(DanglingCheck::dangling)
     }
 }
 
@@ -31,7 +31,12 @@ impl DanglingCheck for Rule {
     // 2. be able to check if a variable is bound in the head
     // Maybe `https://doc.rust-lang.org/std/iter/struct.Filter.html` is useful?
     fn dangling(&self) -> Option<&VarSymb> {
-        unimplemented!()
+        let body_vars: IndexSet<_> = self.body_vars().collect();
+        self.head
+            .args
+            .iter()
+            .filter_map(VarOrCon::as_var)
+            .find(|v| !body_vars.contains(v))
     }
 }
 
@@ -54,8 +59,10 @@ impl Rule {
     //         You may delete / ignore / change it.
     // Tip: this may help to implement `Rule::dangling`!
     fn body_vars(&self) -> impl Iterator<Item = &VarSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        self.body
+            .iter()
+            .flat_map(|atom| atom.args.iter())
+            .filter_map(VarOrCon::as_var)
     }
 }
 
