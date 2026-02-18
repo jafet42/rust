@@ -12,7 +12,31 @@ impl Program {
         // Tip: iteratively or recursively, try to apply every program rule
         //      whose head atom is NOT yet true, but whose body atoms ARE already true!
         // Tip: If you are struggling, try to solve it assuming the rules have NO variables first.
-        unimplemented!()
+        let universe = self.hebrand_universe();
+        let mut truths: IndexSet<CAtom> = Default::default();
+
+        loop {
+            let mut pending: Vec<CAtom> = vec![];
+            for rule in &self.rules {
+                rule.try_add_truth(&truths, &universe, &mut |atom| {
+                    if !truths.contains(&atom) {
+                        pending.push(atom);
+                    }
+                });
+            }
+
+            let mut newly_added = false;
+            for atom in pending {
+                if truths.insert(atom) {
+                    newly_added = true;
+                }
+            }
+            if !newly_added {
+                break;
+            }
+        }
+
+        truths
     }
 }
 
@@ -27,7 +51,46 @@ impl Rule {
         universe: &IndexSet<&ConSymb>,
         new: &mut impl FnMut(CAtom),
     ) {
-        unimplemented!()
+        let vars: Vec<&VarSymb> = self.all_variables().collect();
+
+        fn explore<'a>(
+            i: usize,
+            vars: &[&'a VarSymb],
+            universe: &IndexSet<&'a ConSymb>,
+            current: &mut IndexMapSubst<'a>,
+            body: &[VAtom],
+            head: &VAtom,
+            truths: &IndexSet<CAtom>,
+            new: &mut impl FnMut(CAtom),
+        ) {
+            if i == vars.len() {
+                if body.iter().all(|a| truths.contains(&a.concretise(current))) {
+                    let atom = head.concretise(current);
+                    if !truths.contains(&atom) {
+                        new(atom);
+                    }
+                }
+                return;
+            }
+
+            let var = vars[i];
+            for con in universe {
+                current.insert(var, con);
+                explore(i + 1, vars, universe, current, body, head, truths, new);
+            }
+            current.shift_remove(var);
+        }
+
+        explore(
+            0,
+            &vars,
+            universe,
+            &mut Default::default(),
+            &self.body,
+            &self.head,
+            truths,
+            new,
+        );
     }
 }
 
@@ -39,7 +102,7 @@ impl Program {
     //      But if you are brave, you can find equivalent algorithms that do not need it;
     //      they instead compute new truths using ONLY the existing truths and the rules.
     fn hebrand_universe(&self) -> IndexSet<&ConSymb> {
-        unimplemented!()
+        self.all_constants().collect()
     }
 }
 
@@ -57,7 +120,7 @@ trait LookupSubst {
 type IndexMapSubst<'a> = indexmap::IndexMap<&'a VarSymb, &'a ConSymb>;
 impl LookupSubst for IndexMapSubst<'_> {
     fn lookup(&self, var: &VarSymb) -> Option<&ConSymb> {
-        unimplemented!()
+        self.get(var).copied()
     }
 }
 
@@ -76,29 +139,32 @@ impl AllConstants for ConSymb {
 
 impl AllConstants for VarOrCon {
     fn all_constants(&self) -> impl Iterator<Item = &ConSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        match self {
+            VarOrCon::Var(_) => Vec::new().into_iter(),
+            VarOrCon::Con(c) => vec![c].into_iter(),
+        }
     }
 }
 
 impl<T: AllConstants> AllConstants for Atom<T> {
     fn all_constants(&self) -> impl Iterator<Item = &ConSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        self.pred
+            .all_constants()
+            .chain(self.args.iter().flat_map(AllConstants::all_constants))
     }
 }
 
 impl AllConstants for Rule {
     fn all_constants(&self) -> impl Iterator<Item = &ConSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        self.head
+            .all_constants()
+            .chain(self.body.iter().flat_map(AllConstants::all_constants))
     }
 }
 
 impl AllConstants for Program {
     fn all_constants(&self) -> impl Iterator<Item = &ConSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        self.rules.iter().flat_map(AllConstants::all_constants)
     }
 }
 
@@ -107,7 +173,20 @@ impl VAtom {
     /// (of type `VAtom`) into variable-free atoms (of type `CAtom`)
     /// to implement `Program::all_truths`!
     fn concretise(&self, sub: &impl LookupSubst) -> CAtom {
-        unimplemented!()
+        CAtom {
+            pred: self.pred.clone(),
+            args: self
+                .args
+                .iter()
+                .map(|arg| match arg {
+                    VarOrCon::Con(c) => c.clone(),
+                    VarOrCon::Var(v) => sub
+                        .lookup(v)
+                        .cloned()
+                        .expect("variable missing during concretise"),
+                })
+                .collect(),
+        }
     }
 }
 
@@ -120,22 +199,24 @@ trait AllVariables {
 
 impl AllVariables for VarOrCon {
     fn all_variables(&self) -> impl Iterator<Item = &VarSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        match self {
+            VarOrCon::Var(v) => vec![v].into_iter(),
+            VarOrCon::Con(_) => Vec::new().into_iter(),
+        }
     }
 }
 
 impl AllVariables for Atom<VarOrCon> {
     fn all_variables(&self) -> impl Iterator<Item = &VarSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        self.args.iter().flat_map(AllVariables::all_variables)
     }
 }
 
 impl AllVariables for Rule {
     fn all_variables(&self) -> impl Iterator<Item = &VarSymb> {
-        unimplemented!();
-        std::iter::empty() // Delete this
+        self.head
+            .all_variables()
+            .chain(self.body.iter().flat_map(AllVariables::all_variables))
     }
 }
 
@@ -159,12 +240,25 @@ impl<'a> LinkedRefsSubst<'a> {
     /// Try to insert a var-con mapping into this `LinkedRefsSubst`,
     /// and return `Err()` if there is a conflicting mapping already.
     fn try_insert(&'a self, var: &'a VarSymb, con: &'a ConSymb) -> Result<Self, ()> {
-        unimplemented!()
+        match self.lookup(var) {
+            Some(existing) if existing == con => Ok(*self),
+            Some(_) => Err(()),
+            None => Ok(Self::Con { var, con, res: self }),
+        }
     }
 }
 impl LookupSubst for LinkedRefsSubst<'_> {
     fn lookup(&self, find: &VarSymb) -> Option<&ConSymb> {
-        unimplemented!()
+        match self {
+            LinkedRefsSubst::Nil => None,
+            LinkedRefsSubst::Con { var, con, res } => {
+                if *var == find {
+                    Some(con)
+                } else {
+                    res.lookup(find)
+                }
+            }
+        }
     }
 }
 

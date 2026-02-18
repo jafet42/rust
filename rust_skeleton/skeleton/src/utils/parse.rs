@@ -7,13 +7,13 @@
 //      It is better for everybody if you try to re-use what they give you!
 //      Somebody else already worried about what counts as whitespace.
 pub fn strip_leading_whitespace(s: &str) -> &str {
-    unimplemented!()
+    s.trim_start()
 }
 
 /// Given one string, return a vector of slices into the input string
 /// which are the result of splitting the input at the given separator character.
 pub fn split_at(s: &str, sep: char) -> Vec<&str> {
-    unimplemented!()
+    s.split(sep).collect()
 }
 
 /// Given the following enum type definition ...
@@ -29,7 +29,17 @@ pub enum Case {
 // Tip: can the standard iterator adaptor methods help you here?
 //      (https://doc.rust-lang.org/std/iter/trait.Iterator.html)
 pub fn case_sequence(s: &str) -> Vec<Option<Case>> {
-    unimplemented!()
+    s.chars()
+        .map(|c| {
+            if c.is_ascii_lowercase() {
+                Some(Case::Lowercase)
+            } else if c.is_ascii_uppercase() {
+                Some(Case::Uppercase)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// Given an immutable string slice, construct a
@@ -40,7 +50,10 @@ pub fn connect_replacements(
     inside: &str,
     replace: &mut impl FnMut(char) -> Option<String>,
 ) -> String {
-    unimplemented!()
+    inside
+        .chars()
+        .map(|c| replace(c).unwrap_or_else(|| c.to_string()))
+        .collect()
 }
 
 /// Given the abstract syntax of "person" structures ...
@@ -52,7 +65,21 @@ pub struct Person<'a> {
 /// all with whitespace anywhere between the tokens.
 // Tip: check the unit tests to see a bunch of concrete cases.
 pub fn parse_person<'a>(s: &'a str) -> Option<Person<'a>> {
-    unimplemented!()
+    let s = s.trim_start();
+    let s = s.strip_prefix("Person")?.trim_start();
+    let s = s.strip_prefix('<')?.trim_start();
+    let name_end = s.find('>')?;
+    let (name, rest) = s.split_at(name_end);
+    let name = name.trim();
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    if !rest.starts_with('>') {
+        return None;
+    }
+    Some(Person {
+        alphabetic_name: name,
+    })
 }
 
 #[cfg(test)]
