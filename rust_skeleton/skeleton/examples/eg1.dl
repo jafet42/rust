@@ -1,0 +1,2 @@
+likes(Person, amy) :- cool(Person).
+cool(bob).

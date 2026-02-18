@@ -1,0 +1,2 @@
+This is not valid Datalog syntax LOL.
+Trying to parse this should give you zero rules and a warning that EVERYTHING failed to parse.
